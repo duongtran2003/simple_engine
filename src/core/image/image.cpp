@@ -153,9 +153,9 @@ void Image::UploadData(const void *pixels, vk::DeviceSize size) {
       Helper::VulkanHelper::BeginSingleTimeCommands(*m_pContext);
 
   TransitionLayout(vk::ImageLayout::eTransferDstOptimal, false, commandBuffer);
-  Helper::VulkanHelper::CopyBufferToImage(commandBuffer, stagingBuffer.GetBuffer(), m_Image,
-                                          m_Extent.width, m_Extent.height,
-                                          vk::ImageAspectFlagBits::eColor);
+  Helper::VulkanHelper::CopyBufferToImage(
+      commandBuffer, stagingBuffer.GetBuffer(), m_Image, m_Extent.width,
+      m_Extent.height, vk::ImageAspectFlagBits::eColor);
 
   if (m_MipLevels > 1) {
     GenerateMipmap(commandBuffer);

@@ -22,6 +22,7 @@ namespace Core {
 class ResourceManager2 {
 public:
   struct TextureAllocateInfo {
+    Enums::Image::Type Type;
     Enums::Image::ColorSpace ColorSpace;
     vk::ImageAspectFlags AspectMask;
     uint32_t MipLevels;

@@ -90,6 +90,10 @@ const Mesh2 *ResourceManager2::Get(MeshHandle handle) {
 TextureHandle
 ResourceManager2::AllocateTexture(const std::string &path,
                                   const TextureAllocateInfo &allocateInfo) {
+  if (allocateInfo.Type == Enums::Image::Type::eCubemap) {
+    // Handle loading cubemap
+  }
+
   auto it = m_TextureCache.find(path);
   if (it != m_TextureCache.end()) {
     return AddRef(it->second);
