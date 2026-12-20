@@ -25,8 +25,8 @@ public:
     Enums::Image::Type Type;
     Enums::Image::ColorSpace ColorSpace;
     vk::ImageAspectFlags AspectMask;
-    uint32_t MipLevels;
-    uint32_t ArrayLayers;
+    uint32_t MipLevels = 1;
+    uint32_t ArrayLayers = 1;
   };
 
   struct MeshAllocateInfo {

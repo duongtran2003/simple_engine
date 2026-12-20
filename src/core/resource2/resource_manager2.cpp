@@ -13,6 +13,7 @@
 #include "enums/image_enums.hpp"
 #include "helpers/asset_loader.hpp"
 #include "vulkan/vulkan.hpp"
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -90,10 +91,6 @@ const Mesh2 *ResourceManager2::Get(MeshHandle handle) {
 TextureHandle
 ResourceManager2::AllocateTexture(const std::string &path,
                                   const TextureAllocateInfo &allocateInfo) {
-  if (allocateInfo.Type == Enums::Image::Type::eCubemap) {
-    // Handle loading cubemap
-  }
-
   auto it = m_TextureCache.find(path);
   if (it != m_TextureCache.end()) {
     return AddRef(it->second);
@@ -108,33 +105,70 @@ ResourceManager2::AllocateTexture(const std::string &path,
 
   TextureSlot &freeSlot = m_TextureSlots[freeSlotIdx];
 
-  std::vector<unsigned char> pixels;
-  int width, height, channels;
-  Helper::AssetLoader::LoadImage(path, pixels, width, height, channels);
-  vk::Format format;
-  format = allocateInfo.ColorSpace == Enums::Image::ColorSpace::eLinear
-               ? vk::Format::eR8G8B8A8Unorm
-               : vk::Format::eR8G8B8A8Srgb;
+  Image::CreateInfo imageCreateInfo{};
+  ImageHandle imageHandle{};
 
-  Image::CreateInfo imageCreateInfo{
-      .Type = vk::ImageType::e2D,
-      .Format = format,
-      .Extent = vk::Extent3D{static_cast<uint32_t>(width),
-                             static_cast<uint32_t>(height), 1},
-      .MipLevels = allocateInfo.MipLevels,
-      .ArrayLayers = allocateInfo.ArrayLayers,
-      .Usage = vk::ImageUsageFlagBits::eTransferSrc |
-               vk::ImageUsageFlagBits::eTransferDst |
-               vk::ImageUsageFlagBits::eSampled,
-      .AspectMask = allocateInfo.AspectMask,
-      .Width = static_cast<uint32_t>(width),
-      .Height = static_cast<uint32_t>(height),
-      .Channels = static_cast<uint32_t>(channels),
-      .ColorSpace = allocateInfo.ColorSpace};
-  ImageHandle imageHandle = m_pImagePool->Allocate(imageCreateInfo);
-  Image *image = m_pImagePool->Get(imageHandle);
-  if (image != nullptr) {
-    image->UploadData(pixels.data(), pixels.size());
+  switch (allocateInfo.Type) {
+  case Enums::Image::Type::eSingle: {
+    Helper::AssetLoader::RawImage loadedImage{};
+    Helper::AssetLoader::LoadImage(path, loadedImage);
+
+    vk::Format format;
+    format = allocateInfo.ColorSpace == Enums::Image::ColorSpace::eLinear
+                 ? vk::Format::eR8G8B8A8Unorm
+                 : vk::Format::eR8G8B8A8Srgb;
+
+    imageCreateInfo = {
+        .Type = vk::ImageType::e2D,
+        .Format = format,
+        .Extent = vk::Extent3D{static_cast<uint32_t>(loadedImage.width),
+                               static_cast<uint32_t>(loadedImage.height), 1},
+        .MipLevels = allocateInfo.MipLevels,
+        .ArrayLayers = allocateInfo.ArrayLayers,
+        .Usage = vk::ImageUsageFlagBits::eTransferSrc |
+                 vk::ImageUsageFlagBits::eTransferDst |
+                 vk::ImageUsageFlagBits::eSampled,
+        .AspectMask = allocateInfo.AspectMask,
+        .Width = static_cast<uint32_t>(loadedImage.width),
+        .Height = static_cast<uint32_t>(loadedImage.height),
+        .Channels = static_cast<uint32_t>(loadedImage.channels),
+        .ColorSpace = allocateInfo.ColorSpace};
+
+    imageHandle = m_pImagePool->Allocate(imageCreateInfo);
+    Image *image = m_pImagePool->Get(imageHandle);
+    if (image != nullptr) {
+      image->UploadData(loadedImage.pixels.data(), loadedImage.pixels.size());
+    }
+  }
+  case Enums::Image::Type::eCubemap: {
+    std::array<Helper::AssetLoader::RawImage, 6> faces;
+    Helper::AssetLoader::LoadCubemapImage(path, faces);
+
+    vk::Format format;
+    format = allocateInfo.ColorSpace == Enums::Image::ColorSpace::eLinear
+                 ? vk::Format::eR8G8B8A8Unorm
+                 : vk::Format::eR8G8B8A8Srgb;
+
+    imageCreateInfo = {
+        .Flags = vk::ImageCreateFlagBits::eCubeCompatible,
+        .Type = vk::ImageType::e2D,
+        .Format = format,
+        .Extent = vk::Extent3D{static_cast<uint32_t>(faces[0].width),
+                               static_cast<uint32_t>(faces[0].height), 1},
+        .MipLevels = allocateInfo.MipLevels,
+        .ArrayLayers = 6,
+        .Usage = vk::ImageUsageFlagBits::eTransferSrc |
+                 vk::ImageUsageFlagBits::eTransferDst |
+                 vk::ImageUsageFlagBits::eSampled,
+        .AspectMask = allocateInfo.AspectMask,
+        .Width = static_cast<uint32_t>(faces[0].width),
+        .Height = static_cast<uint32_t>(faces[0].height),
+        .Channels = static_cast<uint32_t>(faces[0].channels),
+        .ColorSpace = allocateInfo.ColorSpace};
+
+    imageHandle = m_pImagePool->Allocate(imageCreateInfo);
+    Image *image = m_pImagePool->Get(imageHandle);
+  }
   }
 
   Texture2 texture = Texture2(path, imageHandle);

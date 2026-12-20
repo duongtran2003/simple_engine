@@ -11,6 +11,7 @@ namespace Core {
 class Image {
 public:
   struct CreateInfo {
+    vk::ImageCreateFlagBits Flags = {};
     vk::ImageType Type;
     vk::Format Format;
     vk::Extent3D Extent;
